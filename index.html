@@ -1,0 +1,1065 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>حلاق اللايف — لعبة قص شعر تفاعلية</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden;background:#07090d;color:#fff;
+    font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;user-select:none}
+  #scene{position:fixed;inset:0;background:radial-gradient(circle at 50% 28%,#2c3446 0%,#151922 42%,#07090d 100%)}
+  #scene canvas{display:block;cursor:none}
+
+  /* ---------- HUD ---------- */
+  #hud{position:fixed;inset:0;pointer-events:none;z-index:10}
+  .card{background:rgba(16,20,28,.72);border:1px solid rgba(255,255,255,.10);
+    border-radius:16px;backdrop-filter:blur(10px);box-shadow:0 10px 30px rgba(0,0,0,.35)}
+
+  #counter{position:absolute;top:14px;left:50%;transform:translateX(-50%);
+    padding:10px 26px 12px;text-align:center;min-width:300px}
+  #counter .lbl{font-size:12px;letter-spacing:.5px;color:#9fb0c8;margin-bottom:2px}
+  #counter .num{font-size:40px;font-weight:800;line-height:1;
+    font-variant-numeric:tabular-nums;letter-spacing:1px;
+    background:linear-gradient(180deg,#fff,#9ecbff);-webkit-background-clip:text;
+    background-clip:text;color:transparent;text-shadow:0 0 26px rgba(120,180,255,.25)}
+  #bar{height:6px;border-radius:99px;background:rgba(255,255,255,.10);margin-top:8px;overflow:hidden}
+  #barFill{height:100%;width:100%;border-radius:99px;
+    background:linear-gradient(90deg,#39d98a,#8ee36a);transition:width .18s ease}
+
+  #who{position:absolute;top:14px;right:14px;padding:9px 16px;font-size:13px;color:#c8d4e6}
+  #who b{color:#fff;font-size:15px}
+
+  #tools{position:absolute;top:14px;left:14px;display:flex;gap:8px;pointer-events:auto}
+  .ibtn{width:40px;height:40px;display:grid;place-items:center;font-size:17px;cursor:pointer;
+    border-radius:12px;border:1px solid rgba(255,255,255,.12);background:rgba(16,20,28,.72);
+    color:#dbe6f5;transition:.15s}
+  .ibtn:hover{background:rgba(40,52,72,.9);transform:translateY(-1px)}
+
+  #hint{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);
+    font-size:13px;color:#8fa2bb;background:rgba(10,13,19,.6);padding:7px 16px;border-radius:99px;
+    border:1px solid rgba(255,255,255,.07);white-space:nowrap}
+
+  /* ---------- panel ---------- */
+  #panel{position:absolute;top:64px;right:14px;width:266px;padding:12px;
+    pointer-events:auto;max-height:calc(100vh - 90px);overflow:auto;transition:.2s}
+  #panel.hide{display:none}
+  #panel h3{margin:0 0 8px;font-size:13px;color:#9fb0c8;font-weight:600;letter-spacing:.3px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+  .gbtn{pointer-events:auto;cursor:pointer;border-radius:11px;padding:9px 6px;font-size:12.5px;
+    border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:#e7eef8;
+    font-family:inherit;transition:.12s;line-height:1.25}
+  .gbtn:hover{background:rgba(90,140,220,.28);border-color:rgba(120,180,255,.5)}
+  .gbtn:active{transform:scale(.96)}
+  .gbtn span{display:block;font-size:15px;margin-bottom:1px}
+
+  .row{display:flex;gap:6px;align-items:center;margin-top:10px}
+  #wsUrl{flex:1;min-width:0;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.12);
+    color:#cfe0f5;border-radius:9px;padding:7px 9px;font-size:11.5px;font-family:ui-monospace,monospace;
+    direction:ltr;text-align:left}
+  #wsBtn{border-radius:9px;padding:7px 11px;font-size:12px;cursor:pointer;border:1px solid rgba(120,180,255,.4);
+    background:rgba(60,120,220,.25);color:#dbe9ff;font-family:inherit}
+  #wsDot{width:8px;height:8px;border-radius:50%;background:#e05a5a;flex:none;box-shadow:0 0 8px currentColor}
+  #wsDot.on{background:#39d98a}
+
+  #log{margin-top:10px;font-size:11.5px;color:#93a6bd;line-height:1.5;max-height:120px;overflow:hidden}
+  #log div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #log b{color:#bfe0ff;font-weight:600}
+
+  /* ---------- win ---------- */
+  #win{position:absolute;inset:0;display:none;place-items:center;z-index:20}
+  #win.show{display:grid}
+  #win .txt{font-size:clamp(60px,14vw,170px);font-weight:900;letter-spacing:6px;
+    background:linear-gradient(180deg,#fff8c9,#ffb520 60%,#ff6a00);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    filter:drop-shadow(0 0 40px rgba(255,170,40,.65));animation:pop .5s cubic-bezier(.2,1.6,.4,1)}
+  #win .sub{margin-top:6px;text-align:center;font-size:18px;color:#ffe6a8}
+  @keyframes pop{0%{transform:scale(.4);opacity:0}100%{transform:scale(1);opacity:1}}
+  .confetti{position:absolute;width:9px;height:14px;border-radius:2px;top:-30px;animation:fall linear forwards}
+  @keyframes fall{to{transform:translateY(110vh) rotate(720deg);opacity:.85}}
+
+  /* ---------- start ---------- */
+  #start{position:fixed;inset:0;z-index:40;display:grid;place-items:center;text-align:center;
+    background:radial-gradient(circle at 50% 35%,rgba(30,40,58,.92),rgba(6,8,12,.97));backdrop-filter:blur(6px)}
+  #start h1{margin:0;font-size:clamp(30px,6vw,54px);letter-spacing:1px;
+    background:linear-gradient(180deg,#fff,#8fc3ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+  #start p{color:#9fb2ca;font-size:15px;margin:10px 0 22px;line-height:1.7}
+  #startBtn{cursor:pointer;border:0;border-radius:99px;padding:15px 52px;font-size:18px;font-weight:700;
+    font-family:inherit;color:#04121f;background:linear-gradient(180deg,#9fe0ff,#3aa8ff);
+    box-shadow:0 12px 40px rgba(60,160,255,.45);transition:.15s}
+  #startBtn:hover{transform:translateY(-2px);box-shadow:0 16px 48px rgba(60,160,255,.6)}
+  .keys{margin-top:26px;font-size:12.5px;color:#6f829a}
+  .keys kbd{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:6px;
+    padding:1px 6px;font-family:inherit;color:#b9cbe0}
+
+  /* stream mode: nothing but the game */
+  body.stream #tools{display:none}
+  body.stream #hint{opacity:.55}
+  body.stream #scene canvas{cursor:none}
+
+  /* portrait / vertical 9:16 */
+  @media (max-aspect-ratio: 1/1){
+    #counter{top:10px;padding:8px 18px 10px;min-width:0;width:calc(100% - 24px)}
+    #counter .num{font-size:30px}
+    #who{top:auto;bottom:12px;right:12px;font-size:11px;padding:6px 12px}
+    #who b{font-size:13px}
+    #panel{top:auto;bottom:10px;right:10px;left:10px;width:auto;max-height:52vh}
+    #tools{top:10px;left:10px}
+    .ibtn{width:34px;height:34px;font-size:14px}
+    #hint{display:none}
+  }
+</style>
+</head>
+<body>
+
+<div id="scene"></div>
+
+<div id="hud">
+  <div id="counter" class="card">
+    <div class="lbl">الشعر المتبقي</div>
+    <div class="num" id="num">1,000,000</div>
+    <div id="bar"><div id="barFill"></div></div>
+  </div>
+
+  <div id="who" class="card">عميل <b id="custNo">#1</b> · <span id="custName">—</span></div>
+
+  <div id="tools">
+    <div class="ibtn" id="btnPanel" title="لوحة التجربة">⚙️</div>
+    <div class="ibtn" id="btnSound" title="الصوت">🔊</div>
+    <div class="ibtn" id="btnFull" title="شاشة كاملة">⛶</div>
+    <div class="ibtn" id="btnReset" title="عميل جديد">⟳</div>
+  </div>
+
+  <div id="panel" class="card">
+    <h3>تجربة الهدايا (من غير لايف)</h3>
+    <div class="grid">
+      <button class="gbtn" data-act="small"><span>🌹</span>هدية صغيرة</button>
+      <button class="gbtn" data-act="big"><span>🦁</span>هدية كبيرة</button>
+      <button class="gbtn" data-act="tonic"><span>🧴</span>تونيك</button>
+      <button class="gbtn" data-act="egg"><span>🥚</span>بيضة</button>
+      <button class="gbtn" data-act="slap"><span>✋</span>صفعة</button>
+      <button class="gbtn" data-act="scissors"><span>✂️</span>مقص أقوى</button>
+    </div>
+    <div class="row">
+      <div id="wsDot"></div>
+      <input id="wsUrl" value="ws://localhost:8080" spellcheck="false">
+      <button id="wsBtn">اتصال</button>
+    </div>
+    <div id="log"></div>
+  </div>
+
+  <div id="hint">حرّك الماوس على الراس عشان تقص — الشعر بيطير وبيقل</div>
+</div>
+
+<div id="win">
+  <div>
+    <div class="txt">WIN</div>
+    <div class="sub" id="winSub">الشعر خلص! عميل جديد جاي…</div>
+  </div>
+</div>
+
+<div id="start">
+  <div>
+    <h1>حلاق اللايف</h1>
+    <p>قص شعر العميل بالماوس لحد ما العداد يوصل صفر<br>والهدايا من الشات بتطوّل الشعر وبتقلب اللعبة</p>
+    <button id="startBtn">ابدأ القص</button>
+    <div class="keys"><kbd>H</kbd> إظهار/إخفاء اللوحة · <kbd>F</kbd> شاشة كاملة · <kbd>R</kbd> عميل جديد</div>
+  </div>
+</div>
+
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+
+/* ================= helpers ================= */
+const clamp = (x,a,b)=> x<a?a:(x>b?b:x);
+const params = new URLSearchParams(location.search);
+const DEMO = params.has('demo');
+const STREAM = params.has('stream');
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+
+/* ================= renderer ================= */
+const host = document.getElementById('scene');
+const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true, powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.18;
+renderer.setClearColor(0x000000, 0);
+host.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(42, window.innerWidth/window.innerHeight, 0.1, 60);
+const CAM_BASE = new THREE.Vector3(0, 0.26, 3.05);
+const CAM_X = CAM_BASE.x, CAM_Y = CAM_BASE.y;
+camera.position.copy(CAM_BASE);
+const LOOK_AT = new THREE.Vector3(0, -0.13, 0);
+camera.lookAt(LOOK_AT);
+
+function fitView(){
+  const w = window.innerWidth, h = window.innerHeight;
+  camera.aspect = w/h;
+  const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov/2));
+  const need = Math.max(0.98/(tan*camera.aspect), 0.98/tan);
+  CAM_BASE.z = need * 1.20;
+  camera.updateProjectionMatrix();
+  renderer.setSize(w, h);
+}
+window.addEventListener('resize', fitView);
+
+/* ================= lights ================= */
+scene.add(new THREE.HemisphereLight(0xbcd6ff, 0x1a1a22, 1.05));
+const key = new THREE.DirectionalLight(0xfff2e0, 2.6);
+key.position.set(2.4, 3.2, 3.4);
+scene.add(key);
+const rim = new THREE.DirectionalLight(0x88b8ff, 1.5);
+rim.position.set(-2.6, 1.4, -2.2);
+scene.add(rim);
+const fill = new THREE.DirectionalLight(0xffd0a0, 0.7);
+fill.position.set(-1.6, -1.2, 2.2);
+scene.add(fill);
+
+/* ================= head shape ================= */
+const HEAD_R = 0.62;
+const HEAD_CENTER = new THREE.Vector3(0, 0.02, 0);
+
+function deform(v){
+  const ny = v.y / HEAD_R;
+  const t = Math.max(0, -ny);
+  const taper = 1 - 0.50*Math.pow(t, 1.35);
+  v.x *= taper * 0.86;
+  v.z *= (1 - 0.30*Math.pow(t, 1.5)) * 0.94;
+  if (ny < 0.10 && v.z > 0){
+    v.z += 0.10 * Math.pow(Math.max(0, 0.10-ny), 0.9) * clamp(v.z/(HEAD_R*0.5), 0, 1);
+  }
+  v.y *= 1.14;
+  return v;
+}
+function headSurface(d, s){
+  return deform(new THREE.Vector3(d.x*HEAD_R*(s||1), d.y*HEAD_R*(s||1), d.z*HEAD_R*(s||1)));
+}
+// where hair grows: high hairline in front, low at the back
+function hairRegion(d){
+  if (d.z > 0.30) return d.y > 0.44;      // forehead hairline
+  if (d.z < -0.42) return d.y > -0.50;    // nape
+  return d.y > 0.02;                      // above the ears
+}
+
+function makeHeadGeometry(){
+  const g = new THREE.SphereGeometry(HEAD_R, 64, 48);
+  const p = g.attributes.position;
+  const v = new THREE.Vector3();
+  for (let i=0;i<p.count;i++){
+    v.fromBufferAttribute(p, i);
+    deform(v);
+    p.setXYZ(i, v.x, v.y, v.z);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+const headGeo = makeHeadGeometry();
+
+/* ================= glow textures ================= */
+function glowTexture(inner, mid, size){
+  const c = document.createElement('canvas');
+  c.width = c.height = size||256;
+  const g = c.getContext('2d');
+  const grd = g.createRadialGradient(c.width/2,c.height/2,0,c.width/2,c.height/2,c.width/2);
+  grd.addColorStop(0, inner);
+  grd.addColorStop(0.45, mid);
+  grd.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = grd;
+  g.fillRect(0,0,c.width,c.height);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+const shineTex = glowTexture('rgba(255,255,255,.95)','rgba(200,230,255,.35)');
+const eggTex = (()=>{
+  const c = document.createElement('canvas'); c.width=c.height=256;
+  const g = c.getContext('2d');
+  g.clearRect(0,0,256,256);
+  g.fillStyle = 'rgba(255,252,240,.96)';
+  g.beginPath();
+  for (let i=0;i<=12;i++){
+    const a = i/12*Math.PI*2, r = 96 + Math.sin(i*2.7)*16;
+    const x = 128+Math.cos(a)*r, y = 128+Math.sin(a)*r*0.8;
+    i? g.lineTo(x,y) : g.moveTo(x,y);
+  }
+  g.closePath(); g.fill();
+  g.fillStyle = '#ffb000';
+  g.beginPath(); g.arc(128,124,44,0,Math.PI*2); g.fill();
+  g.fillStyle = 'rgba(255,220,120,.9)';
+  g.beginPath(); g.arc(112,110,14,0,Math.PI*2); g.fill();
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+})();
+
+/* ================= barber chair ================= */
+const chair = new THREE.Group();
+scene.add(chair);
+{
+  const metal = new THREE.MeshStandardMaterial({color:0x8e9bb0, roughness:0.32, metalness:0.85});
+  const dark  = new THREE.MeshStandardMaterial({color:0x1b1f28, roughness:0.55, metalness:0.25});
+  const leather = new THREE.MeshStandardMaterial({color:0x6b1f26, roughness:0.62, metalness:0.05});
+
+  const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.62,0.60,0.16,40), leather);
+  seat.position.set(0,-1.72,0); chair.add(seat);
+
+  const back = new THREE.Mesh(new THREE.BoxGeometry(1.0,1.15,0.17), leather);
+  back.position.set(0,-1.22,-0.62); back.rotation.x = 0.08; chair.add(back);
+
+  const headrest = new THREE.Mesh(new THREE.BoxGeometry(0.42,0.26,0.16), leather);
+  headrest.position.set(0,-0.62,-0.66); chair.add(headrest);
+
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.11,0.62,20), metal);
+  pole.position.set(0,-2.12,0); chair.add(pole);
+
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.5,0.56,0.09,36), metal);
+  base.position.set(0,-2.45,0); chair.add(base);
+
+  for (const sx of [-1,1]){
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.13,0.1,0.62), dark);
+    arm.position.set(sx*0.66,-1.42,0.02); chair.add(arm);
+    const sup = new THREE.Mesh(new THREE.BoxGeometry(0.08,0.3,0.08), metal);
+    sup.position.set(sx*0.66,-1.57,0.02); chair.add(sup);
+  }
+
+  // cape
+  const capeGeo = new THREE.CylinderGeometry(0.42, 1.02, 1.45, 40, 1, true);
+  const cape = new THREE.Mesh(capeGeo, new THREE.MeshStandardMaterial({
+    color:0x18202e, roughness:0.85, metalness:0.02, side:THREE.DoubleSide
+  }));
+  cape.position.set(0,-1.02,0); chair.add(cape);
+
+  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.30,0.045,10,32), new THREE.MeshStandardMaterial({color:0xe8eef7, roughness:0.9}));
+  collar.position.set(0,-0.62,0); collar.rotation.x = Math.PI/2; chair.add(collar);
+
+  // floor
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(7,48),
+    new THREE.MeshStandardMaterial({color:0x0d1016, roughness:0.9, metalness:0.1}));
+  floor.rotation.x = -Math.PI/2; floor.position.y = -2.52; scene.add(floor);
+
+  const spot = new THREE.Mesh(new THREE.PlaneGeometry(4.2,4.2), new THREE.MeshBasicMaterial({
+    map: glowTexture('rgba(120,170,255,.30)','rgba(90,130,200,.10)'), transparent:true,
+    blending:THREE.AdditiveBlending, depthWrite:false
+  }));
+  spot.rotation.x = -Math.PI/2; spot.position.set(0,-2.5,0.2); scene.add(spot);
+}
+
+/* ================= customer ================= */
+const SKINS = [0xf0c8a8, 0xe2b48f, 0xc99068, 0xa9704a, 0x8a5638, 0xd9a883];
+const HAIRS = [0x2b1d14, 0x3d2a1c, 0x171310, 0x6b4a2a, 0x9a7442, 0x24242a, 0x5a3a24, 0xb9a07a];
+const NAMES = ['أحمد','محمود','كريم','يوسف','حسن','عمر','زياد','سيف','طارق','مصطفى','عمرو','هشام'];
+
+const customer = new THREE.Group();
+scene.add(customer);
+
+const skinMat = new THREE.MeshStandardMaterial({color:SKINS[0], roughness:0.62, metalness:0.0});
+const head = new THREE.Mesh(headGeo, skinMat);
+customer.add(head);
+
+// point on the face surface, given a direction
+function facePoint(dx,dy,dz,s){
+  const d = new THREE.Vector3(dx,dy,dz).normalize();
+  return headSurface(d, s===undefined?1.0:s);
+}
+
+// neck
+const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.235,0.30,0.60,24), skinMat);
+neck.position.set(0,-0.74,-0.03); customer.add(neck);
+
+// ears
+const earGeo = new THREE.SphereGeometry(0.14,20,16);
+for (const sx of [-1,1]){
+  const ear = new THREE.Mesh(earGeo, skinMat);
+  const p = facePoint(sx*1, 0.02, 0.06, 0.97);
+  ear.position.copy(p);
+  ear.scale.set(0.40,1.0,0.72);
+  ear.rotation.y = sx*0.25;
+  customer.add(ear);
+}
+
+// eyes
+const eyeWhiteMat = new THREE.MeshStandardMaterial({color:0xf7f7fb, roughness:0.16});
+const irisMat = new THREE.MeshBasicMaterial({color:0x4a3222});
+const pupilMat = new THREE.MeshBasicMaterial({color:0x050508});
+const glintMat = new THREE.MeshBasicMaterial({color:0xffffff});
+for (const sx of [-1,1]){
+  const g = new THREE.Group();
+  const w = new THREE.Mesh(new THREE.SphereGeometry(0.084,24,20), eyeWhiteMat);
+  w.scale.set(1,0.90,0.92); g.add(w);
+  const ir = new THREE.Mesh(new THREE.CircleGeometry(0.041,24), irisMat);
+  ir.position.z = 0.0785; g.add(ir);
+  const pu = new THREE.Mesh(new THREE.CircleGeometry(0.019,20), pupilMat);
+  pu.position.z = 0.0796; g.add(pu);
+  const hl = new THREE.Mesh(new THREE.CircleGeometry(0.0085,12), glintMat);
+  hl.position.set(0.014,0.016,0.0806); g.add(hl);
+  const p = facePoint(sx*0.31, 0.10, 0.95, 0.920);
+  g.position.copy(p);
+  g.rotation.y = -sx*0.18;
+  customer.add(g);
+}
+
+// brows
+const browMat = new THREE.MeshStandardMaterial({color:0x241811, roughness:0.85});
+for (const sx of [-1,1]){
+  const b = new THREE.Mesh(new THREE.BoxGeometry(0.150,0.022,0.038), browMat);
+  const p = facePoint(sx*0.31, 0.235, 0.93, 1.000);
+  b.position.copy(p);
+  b.rotation.z = sx*0.16; b.rotation.y = -sx*0.30; b.rotation.x = -0.14;
+  customer.add(b);
+}
+
+// nose
+const nose = new THREE.Mesh(new THREE.SphereGeometry(0.072,18,14), skinMat);
+nose.scale.set(0.62,1.05,0.95);
+{
+  const p = facePoint(0,-0.08,1.0, 0.985);
+  nose.position.copy(p); nose.position.z += 0.030;
+}
+customer.add(nose);
+for (const sx of [-1,1]){
+  const nostril = new THREE.Mesh(new THREE.SphereGeometry(0.015,8,8), new THREE.MeshStandardMaterial({color:0x8a5f4a, roughness:0.9}));
+  const p = facePoint(sx*0.10,-0.20,0.97, 0.995);
+  nostril.position.copy(p);
+  customer.add(nostril);
+}
+
+// mouth
+const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.058,0.009,8,26,Math.PI*0.85),
+  new THREE.MeshStandardMaterial({color:0x8a4038, roughness:0.6}));
+{
+  const p = facePoint(0,-0.34,0.94, 1.0);
+  mouth.position.copy(p); mouth.position.z += 0.006;
+}
+mouth.rotation.z = Math.PI;
+mouth.rotation.x = -0.30;
+customer.add(mouth);
+
+// hair base shell: the head surface, only where hair grows (fades out when shaved)
+const capGeo = (function(){
+  const src = headGeo, pos = src.attributes.position, idx = src.index.array;
+  const keep = [];
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), m = new THREE.Vector3();
+  for (let i=0;i<idx.length;i+=3){
+    a.fromBufferAttribute(pos, idx[i]);
+    b.fromBufferAttribute(pos, idx[i+1]);
+    c.fromBufferAttribute(pos, idx[i+2]);
+    m.copy(a).add(b).add(c).multiplyScalar(1/3).normalize();
+    if (hairRegion(m)) keep.push(idx[i], idx[i+1], idx[i+2]);
+  }
+  const g = new THREE.BufferGeometry();
+  const p2 = pos.clone();
+  for (let i=0;i<p2.count;i++){
+    const v = new THREE.Vector3().fromBufferAttribute(p2,i).multiplyScalar(1.006);
+    p2.setXYZ(i, v.x, v.y, v.z);
+  }
+  g.setAttribute('position', p2);
+  g.setIndex(keep);
+  g.computeVertexNormals();
+  return g;
+})();
+const capMat = new THREE.MeshStandardMaterial({color:0x2b1d14, roughness:0.9, transparent:true, opacity:0.96});
+const hairCap = new THREE.Mesh(capGeo, capMat);
+customer.add(hairCap);
+
+/* ================= hair ================= */
+const HAIR_COUNT = 9500;
+const hairGeo = (()=>{
+  const g = new THREE.CylinderGeometry(0.0044, 0.0012, 1, 3, 1, true);
+  g.translate(0, 0.5, 0);
+  return g;
+})();
+const hairMat = new THREE.MeshStandardMaterial({color:0x2b1d14, roughness:0.52, metalness:0.06});
+
+const hair = {
+  mesh: null,
+  strands: [],
+  sum0: 0,
+  sum: 0,
+  dirty: false
+};
+
+const _dummy = new THREE.Object3D();
+const _up = new THREE.Vector3(0,1,0);
+
+function buildHair(color, seed){
+  if (hair.mesh){ customer.remove(hair.mesh); hair.mesh.material.dispose(); }
+  const rng = mulberry32(seed);
+  const mesh = new THREE.InstancedMesh(hairGeo, hairMat.clone(), HAIR_COUNT);
+  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  mesh.frustumCulled = false;
+  mesh.material.color = new THREE.Color(0xffffff);
+  customer.add(mesh);
+  hair.mesh = mesh;
+
+  const strands = [];
+  let sum0 = 0, guard = 0;
+  while (strands.length < HAIR_COUNT && guard < HAIR_COUNT*60){
+    guard++;
+    const u = rng()*2 - 1;
+    const phi = rng()*Math.PI*2;
+    const s = Math.sqrt(Math.max(0, 1-u*u));
+    const d = new THREE.Vector3(s*Math.cos(phi), u, s*Math.sin(phi));
+    if (!hairRegion(d)) continue;
+
+    const base = headSurface(d, 1.006);
+    // hair lies along the head and hangs down; at the crown it stands up a little
+    const tang = new THREE.Vector3(0,-1,0).addScaledVector(d, d.y);
+    let dir;
+    if (tang.length() > 0.14){
+      dir = tang.normalize().multiplyScalar(0.96).addScaledVector(d, 0.17);
+    } else {
+      dir = d.clone().add(new THREE.Vector3(0,-0.45,0));
+    }
+    if (d.y > 0.86) dir.add(new THREE.Vector3(0,-0.55,0));   // flatten the crown tuft
+    dir.x += (rng()-0.5)*0.16; dir.y += (rng()-0.5)*0.10; dir.z += (rng()-0.5)*0.16;
+    dir.normalize();
+    let len = 0.085 + 0.20*(1 - clamp(d.y, -0.2, 1)) + rng()*0.04;
+    if (d.z > 0.15) len *= 0.58;            // keep the fringe off the eyes
+    const quat = new THREE.Quaternion().setFromUnitVectors(_up, dir);
+    const thick = 0.85 + rng()*0.8;
+
+    strands.push({base, dir, quat, len, len0:len, maxLen: len*1.9, thick});
+    sum0 += len;
+  }
+  hair.strands = strands;
+  hair.sum0 = sum0;
+  hair.sum = sum0;
+
+  const base3 = new THREE.Color(color), c3 = new THREE.Color();
+  for (let i=0;i<strands.length;i++){
+    writeStrand(i);
+    c3.copy(base3).multiplyScalar(0.70 + rng()*0.55);
+    mesh.setColorAt(i, c3);
+  }
+  if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  mesh.count = strands.length;
+  mesh.instanceMatrix.needsUpdate = true;
+  hair.dirty = false;
+  return mesh;
+}
+
+function writeStrand(i){
+  const st = hair.strands[i];
+  _dummy.position.copy(st.base);
+  _dummy.quaternion.copy(st.quat);
+  _dummy.scale.set(st.thick, Math.max(0.0001, st.len), st.thick);
+  _dummy.updateMatrix();
+  hair.mesh.setMatrixAt(i, _dummy.matrix);
+  hair.dirty = true;
+}
+
+function recalcHair(){
+  let sum = 0;
+  const a = hair.strands;
+  for (let i=0;i<a.length;i++) sum += a[i].len;
+  hair.sum = sum;
+  return sum / (hair.sum0 || 1);
+}
+
+/* ================= falling hair particles ================= */
+const P_MAX = 320;
+const partMat = new THREE.MeshStandardMaterial({color:0x33231a, roughness:0.8});
+const partMesh = new THREE.InstancedMesh(
+  new THREE.CylinderGeometry(0.008,0.003,0.085,3), partMat, P_MAX);
+partMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+partMesh.frustumCulled = false;
+scene.add(partMesh);
+const parts = [];
+for (let i=0;i<P_MAX;i++) parts.push({life:0, p:new THREE.Vector3(), v:new THREE.Vector3(), r:new THREE.Vector3()});
+let partCursor = 0;
+
+function spawnHairBits(pos, n){
+  for (let k=0;k<n;k++){
+    const q = parts[partCursor]; partCursor = (partCursor+1)%P_MAX;
+    q.life = 1.1 + Math.random()*0.9;
+    q.p.copy(pos).add(new THREE.Vector3((Math.random()-0.5)*0.08,(Math.random()-0.5)*0.08,(Math.random()-0.5)*0.08));
+    q.v.set((Math.random()-0.5)*0.55, -0.25-Math.random()*0.5, (Math.random()-0.5)*0.55);
+    q.r.set(Math.random()*6, Math.random()*6, Math.random()*6);
+  }
+}
+
+function updateParticles(dt){
+  let any = false;
+  for (let i=0;i<P_MAX;i++){
+    const q = parts[i];
+    if (q.life <= 0){ 
+      if (q.life > -1){ q.life = -1; _dummy.position.set(0,-99,0); _dummy.scale.setScalar(0.0001); _dummy.rotation.set(0,0,0); _dummy.updateMatrix(); partMesh.setMatrixAt(i,_dummy.matrix); any = true; }
+      continue; 
+    }
+    q.life -= dt;
+    q.v.y -= 2.6*dt;
+    q.v.multiplyScalar(0.985);
+    q.p.addScaledVector(q.v, dt);
+    if (q.p.y < -2.4) q.life = 0;
+    q.r.x += dt*4; q.r.z += dt*3;
+    _dummy.position.copy(q.p);
+    _dummy.rotation.set(q.r.x, q.r.y, q.r.z);
+    _dummy.scale.setScalar(clamp(q.life,0,1));
+    _dummy.updateMatrix();
+    partMesh.setMatrixAt(i, _dummy.matrix);
+    any = true;
+  }
+  if (any) partMesh.instanceMatrix.needsUpdate = true;
+}
+
+/* ================= razor ================= */
+const razor = new THREE.Group();
+{
+  const steel = new THREE.MeshStandardMaterial({color:0xdfe7f2, roughness:0.22, metalness:0.95});
+  const handle = new THREE.MeshStandardMaterial({color:0x1d2430, roughness:0.5, metalness:0.4});
+  const blade = new THREE.Mesh(new THREE.BoxGeometry(0.30,0.012,0.075), steel);
+  blade.position.set(0,0.02,0); razor.add(blade);
+  const grip = new THREE.Mesh(new THREE.BoxGeometry(0.09,0.035,0.055), handle);
+  grip.position.set(0.19,0.03,0); razor.add(grip);
+  const edge = new THREE.Mesh(new THREE.BoxGeometry(0.30,0.006,0.014), new THREE.MeshBasicMaterial({color:0xffffff}));
+  edge.position.set(0,0.012,0.036); razor.add(edge);
+  razor.visible = false;
+  scene.add(razor);
+}
+
+/* ================= glow sprites ================= */
+const shine = new THREE.Sprite(new THREE.SpriteMaterial({map:shineTex, transparent:true, blending:THREE.AdditiveBlending, depthWrite:false, opacity:0}));
+shine.scale.set(2.4,2.4,1); shine.position.copy(HEAD_CENTER); scene.add(shine);
+
+const egg = new THREE.Sprite(new THREE.SpriteMaterial({map:eggTex, transparent:true, depthWrite:false, opacity:0}));
+egg.scale.set(0.7,0.7,1); egg.position.set(0,0.22,0.62); scene.add(egg);
+
+/* ================= audio ================= */
+let actx = null, soundOn = true, lastSnip = 0;
+function initAudio(){
+  if (!actx){
+    try { actx = new (window.AudioContext||window.webkitAudioContext)(); } catch(e){ actx = null; }
+  }
+  if (actx && actx.state === 'suspended') actx.resume();
+}
+function noiseBurst(dur, freq, gain, type){
+  if (!actx || !soundOn) return;
+  const n = Math.floor(actx.sampleRate*dur);
+  const buf = actx.createBuffer(1, n, actx.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i=0;i<n;i++) data[i] = (Math.random()*2-1) * (1 - i/n);
+  const src = actx.createBufferSource(); src.buffer = buf;
+  const f = actx.createBiquadFilter(); f.type = type||'bandpass'; f.frequency.value = freq; f.Q.value = 1.1;
+  const g = actx.createGain(); g.gain.value = gain; g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime+dur);
+  src.connect(f); f.connect(g); g.connect(actx.destination);
+  src.start();
+}
+function tone(freq, dur, gain, delay){
+  if (!actx || !soundOn) return;
+  const t0 = actx.currentTime + (delay||0);
+  const o = actx.createOscillator(); o.type = 'triangle'; o.frequency.value = freq;
+  const g = actx.createGain(); g.gain.setValueAtTime(0.0001,t0);
+  g.gain.exponentialRampToValueAtTime(gain||0.12, t0+0.02);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0+dur);
+  o.connect(g); g.connect(actx.destination); o.start(t0); o.stop(t0+dur+0.02);
+}
+function snipSound(){
+  const now = performance.now();
+  if (now - lastSnip < 90) return;
+  lastSnip = now;
+  noiseBurst(0.06, 3200, 0.09);
+}
+function giftSound(){ tone(660,0.16,0.10); tone(880,0.18,0.09,0.09); tone(1180,0.22,0.08,0.18); }
+function winSound(){ [523,659,784,1047].forEach((f,i)=>tone(f,0.32,0.12,i*0.12)); }
+
+/* ================= state ================= */
+const state = {
+  ratio: 1,
+  cutRadius: 0.055,
+  cutPower: 1,
+  customerNo: 1,
+  phase: 'play',      // play | win
+  shake: 0,
+  started: false
+};
+
+const numEl = document.getElementById('num');
+const barEl = document.getElementById('barFill');
+const custNoEl = document.getElementById('custNo');
+const custNameEl = document.getElementById('custName');
+
+function updateCounter(){
+  const v = Math.round(clamp(state.ratio,0,1)*1000000);
+  numEl.textContent = v.toLocaleString('en-US');
+  barEl.style.width = (clamp(state.ratio,0,1)*100)+'%';
+  const hue = 130*clamp(state.ratio,0,1);
+  barEl.style.background = 'linear-gradient(90deg,hsl('+hue+',80%,55%),hsl('+(hue+25)+',85%,62%))';
+}
+
+/* ================= cutting ================= */
+const raycaster = new THREE.Raycaster();
+const ndc = new THREE.Vector2(0,0);
+let pointerMoved = false, pointerOn = false;
+const _O = new THREE.Vector3(), _D = new THREE.Vector3(), _tmp = new THREE.Vector3();
+let tHead = 0;
+
+function runCut(){
+  if (state.phase !== 'play' || !pointerOn) return;
+  raycaster.setFromCamera(ndc, camera);
+  const O = raycaster.ray.origin, D = raycaster.ray.direction;
+  tHead = _tmp.copy(HEAD_CENTER).sub(O).dot(D);
+  const R = state.cutRadius * state.cutPower;
+  const R2 = R*R;
+  const strands = hair.strands;
+  let cuts = 0;
+  let lastPos = null;
+
+  for (let i=0;i<strands.length;i++){
+    const st = strands[i];
+    if (st.len <= 0.006) continue;
+    const ax = st.base.x, ay = st.base.y, az = st.base.z;
+    const bx = ax + st.dir.x*st.len, by = ay + st.dir.y*st.len, bz = az + st.dir.z*st.len;
+    const vx = bx-ax, vy = by-ay, vz = bz-az;
+    const wx = O.x-ax, wy = O.y-ay, wz = O.z-az;
+    const b = D.x*vx + D.y*vy + D.z*vz;
+    const c = vx*vx + vy*vy + vz*vz;
+    const d = D.x*wx + D.y*wy + D.z*wz;
+    const e = vx*wx + vy*wy + vz*wz;
+    const den = c - b*b;
+    let sc = den > 1e-7 ? (e - b*d)/den : 0;
+    sc = sc < 0 ? 0 : (sc > 1 ? 1 : sc);
+    const px = ax + vx*sc, py = ay + vy*sc, pz = az + vz*sc;
+    const t = (px-O.x)*D.x + (py-O.y)*D.y + (pz-O.z)*D.z;
+    if (t < 0.2 || t > tHead + HEAD_R*0.95) continue;  // inside the head volume only
+    const ex = px - (O.x + D.x*t), ey = py - (O.y + D.y*t), ez = pz - (O.z + D.z*t);
+    if (ex*ex + ey*ey + ez*ez > R2) continue;
+
+    const cutAt = Math.max(0, sc - 0.02);
+    const newLen = st.len * cutAt;
+    if (newLen < st.len - 0.004){
+      st.len = newLen < 0.012 ? 0 : newLen;
+      writeStrand(i);
+      cuts++;
+      if (!lastPos) lastPos = new THREE.Vector3(px,py,pz);
+      if (cuts % 2 === 0) spawnHairBits(new THREE.Vector3(px,py,pz), 1);
+    }
+  }
+
+  if (cuts > 0){
+    snipSound();
+    const r = recalcHair();
+    state.ratio = r;
+    updateCounter();
+    if (state.ratio <= 0.006) triggerWin();
+  }
+}
+
+/* ================= gifts ================= */
+const logEl = document.getElementById('log');
+function logEvent(html){
+  const d = document.createElement('div');
+  d.innerHTML = html;
+  logEl.prepend(d);
+  while (logEl.children.length > 6) logEl.lastChild.remove();
+}
+
+function growHair(amount, factor){
+  const a = hair.strands;
+  for (let i=0;i<a.length;i++){
+    const st = a[i];
+    st.len = Math.min(st.maxLen, Math.max(st.len*factor, st.len + amount));
+    writeStrand(i);
+  }
+  state.ratio = clamp(recalcHair(), 0, 1.35);
+  updateCounter();
+}
+
+function flashShine(ms, strength){
+  shine.material.opacity = strength||0.85;
+  shine.userData.until = performance.now() + (ms||600);
+}
+
+function doAction(act, who, label){
+  if (state.phase !== 'play') return;
+  switch(act){
+    case 'small':
+      growHair(0.045, 1.12); flashShine(400,0.45);
+      logEvent('<b>'+who+'</b> بعت هدية صغيرة — الشعر طال شوية');
+      break;
+    case 'big':
+      growHair(0.16, 1.45); flashShine(700,0.75);
+      logEvent('<b>'+who+'</b> بعت هدية كبيرة — الشعر طال أوي');
+      break;
+    case 'tonic':
+      growHair(0.20, 1.55); flashShine(900,0.9);
+      logEvent('<b>'+who+'</b> حط تونيك — لمعان وشعر أكثف');
+      break;
+    case 'egg':
+      growHair(0.13, 1.35);
+      egg.material.opacity = 1; egg.userData.until = performance.now()+1400;
+      state.shake = Math.max(state.shake, 0.35);
+      logEvent('<b>'+who+'</b> كسر بيضة 🥚');
+      break;
+    case 'slap':
+      growHair(0.09, 1.25);
+      state.shake = 1;
+      logEvent('<b>'+who+'</b> صفع العميل ✋');
+      break;
+    case 'scissors':
+      state.cutPower = Math.min(2.6, state.cutPower*1.45);
+      flashShine(500,0.5);
+      logEvent('<b>'+who+'</b> جاب مقص أقوى ✂️');
+      break;
+  }
+  giftSound();
+}
+
+/* ================= win / next customer ================= */
+const winEl = document.getElementById('win');
+function triggerWin(){
+  if (state.phase === 'win') return;
+  state.phase = 'win';
+  winEl.classList.add('show');
+  document.getElementById('winSub').textContent = 'الشعر خلص! عميل جديد جاي…';
+  flashShine(4000, 1);
+  winSound();
+  confetti();
+  setTimeout(nextCustomer, 3600);
+}
+
+function confetti(){
+  const colors = ['#ffd166','#06d6a0','#ef476f','#4cc9f0','#f9c74f','#ffffff'];
+  for (let i=0;i<40;i++){
+    const d = document.createElement('div');
+    d.className = 'confetti';
+    d.style.left = (Math.random()*100)+'vw';
+    d.style.background = colors[i%colors.length];
+    d.style.animationDuration = (1.6+Math.random()*1.6)+'s';
+    d.style.animationDelay = (Math.random()*0.4)+'s';
+    d.style.opacity = 0.9;
+    document.getElementById('win').appendChild(d);
+    setTimeout(()=>d.remove(), 3600);
+  }
+}
+
+function nextCustomer(){
+  winEl.classList.remove('show');
+  state.customerNo++;
+  custNoEl.textContent = '#'+state.customerNo;
+  custNameEl.textContent = NAMES[Math.floor(Math.random()*NAMES.length)];
+
+  const skin = SKINS[Math.floor(Math.random()*SKINS.length)];
+  skinMat.color.setHex(skin);
+  const hc = HAIRS[Math.floor(Math.random()*HAIRS.length)];
+  capMat.color.setHex(hc);
+
+  const seed = Math.floor(Math.random()*1e9);
+  buildHair(hc, seed);
+  capMat.opacity = 0.96;
+
+  state.cutPower = 1;
+  state.ratio = 1;
+  state.phase = 'play';
+  updateCounter();
+}
+
+/* ================= input ================= */
+const canvas = renderer.domElement;
+
+function setPointerFromEvent(e){
+  const r = canvas.getBoundingClientRect();
+  ndc.x = ((e.clientX - r.left)/r.width)*2 - 1;
+  ndc.y = -((e.clientY - r.top)/r.height)*2 + 1;
+}
+
+window.addEventListener('pointermove', (e)=>{
+  if (e.target !== canvas) { pointerOn = false; razor.visible = false; return; }
+  setPointerFromEvent(e);
+  pointerOn = true;
+  pointerMoved = true;
+});
+canvas.addEventListener('pointerleave', ()=>{ pointerOn = false; razor.visible = false; });
+window.addEventListener('blur', ()=>{ pointerOn = false; });
+
+/* ================= websocket ================= */
+const wsDot = document.getElementById('wsDot');
+const wsUrlEl = document.getElementById('wsUrl');
+let ws = null, autoReconnect = true;
+
+function setWs(on){
+  wsDot.classList.toggle('on', !!on);
+}
+function connectWs(url){
+  try { if (ws) { ws.onclose = null; ws.close(); } } catch(e){}
+  setWs(false);
+  try {
+    ws = new WebSocket(url);
+    ws.onopen = ()=>{ setWs(true); logEvent('<b>متصل</b> بسيرفر الهدايا'); };
+    ws.onclose = ()=>{ setWs(false); if (autoReconnect) setTimeout(()=>connectWs(wsUrlEl.value.trim()), 5000); };
+    ws.onerror = ()=>{};
+    ws.onmessage = (ev)=>{
+      let m = null;
+      try { m = JSON.parse(ev.data); } catch(e){ return; }
+      handleRemote(m);
+    };
+  } catch(e){ setWs(false); }
+}
+
+const GIFT_MAP = [
+  [/egg|بيض/i, 'egg'],
+  [/slap|صفع|كف/i, 'slap'],
+  [/tonic|شامبو|تونيك|conditioner/i, 'tonic'],
+  [/scissor|مقص/i, 'scissors'],
+  [/galaxy|lion|dolphin|universe|castle|drama|crown|أسد|مجرة|تاج/i, 'big']
+];
+function handleRemote(m){
+  if (!m || typeof m !== 'object') return;
+  const user = m.user || m.uniqueId || m.nickname || 'مشاهد';
+  if (m.type === 'comment' || m.type === 'chat'){
+    const txt = (m.text||m.comment||'').toString().slice(0,60);
+    if (txt) logEvent('<b>'+user+'</b>: '+escapeHtml(txt));
+    const low = txt.toLowerCase();
+    if (/بيضة|egg/.test(low)) doAction('egg', user);
+    else if (/صفعة|slap/.test(low)) doAction('slap', user);
+    else if (/مقص|scissor/.test(low)) doAction('scissors', user);
+    return;
+  }
+  if (m.type === 'gift'){
+    const name = (m.giftName || m.gift || '').toString();
+    const coins = Number(m.coins || m.diamondCount || 0);
+    let act = null;
+    for (const [re, a] of GIFT_MAP){ if (re.test(name)) { act = a; break; } }
+    if (!act) act = coins >= 100 ? 'big' : (coins >= 10 ? 'tonic' : 'small');
+    doAction(act, user, name);
+    return;
+  }
+}
+function escapeHtml(s){ return s.replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+document.getElementById('wsBtn').addEventListener('click', ()=>{ autoReconnect = true; connectWs(wsUrlEl.value.trim()); });
+
+/* ================= UI ================= */
+document.getElementById('btnPanel').addEventListener('click', ()=>{
+  document.getElementById('panel').classList.toggle('hide');
+});
+document.querySelectorAll('.gbtn').forEach(b=>{
+  b.addEventListener('click', ()=> doAction(b.dataset.act, 'تجربة', b.dataset.act));
+});
+document.getElementById('btnFull').addEventListener('click', ()=>{
+  if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+  else document.exitFullscreen?.();
+});
+document.getElementById('btnReset').addEventListener('click', ()=>{ if (state.phase==='play') nextCustomer(); });
+document.getElementById('btnSound').addEventListener('click', (e)=>{
+  soundOn = !soundOn;
+  e.currentTarget.textContent = soundOn ? '🔊' : '🔇';
+});
+window.addEventListener('keydown', (e)=>{
+  const k = e.key.toLowerCase();
+  if (k === 'h') document.getElementById('panel').classList.toggle('hide');
+  if (k === 'f') document.getElementById('btnFull').click();
+  if (k === 'r') document.getElementById('btnReset').click();
+});
+
+/* ================= start ================= */
+const startEl = document.getElementById('start');
+document.getElementById('startBtn').addEventListener('click', ()=>{
+  initAudio();
+  startEl.style.display = 'none';
+  state.started = true;
+  connectWs(wsUrlEl.value.trim());
+});
+if (params.has('auto') || DEMO || STREAM){
+  startEl.style.display = 'none';
+  state.started = true;
+  if (!DEMO) connectWs(wsUrlEl.value.trim());
+}
+if (STREAM){
+  document.body.classList.add('stream');
+  document.getElementById('panel').classList.add('hide');
+  setTimeout(()=>{ const h = document.getElementById('hint'); if (h) h.style.display = 'none'; }, 6000);
+}
+fitView();
+
+/* ================= boot ================= */
+custNameEl.textContent = NAMES[Math.floor(Math.random()*NAMES.length)];
+buildHair(HAIRS[0], 12345);
+updateCounter();
+
+/* ================= loop ================= */
+const clock = new THREE.Clock();
+let t = 0;
+let demoClock = 0;
+
+function animate(){
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  t += dt;
+
+  // camera idle drift
+  camera.position.x = CAM_BASE.x + Math.sin(t*0.22)*0.10;
+  camera.position.y = CAM_BASE.y + Math.sin(t*0.31)*0.03;
+  camera.position.z = CAM_BASE.z;
+  camera.lookAt(LOOK_AT);
+
+  // head idle + shake
+  customer.rotation.y = Math.sin(t*0.35)*0.05;
+  if (state.shake > 0){
+    state.shake = Math.max(0, state.shake - dt*2.2);
+    customer.rotation.z = Math.sin(t*42)*0.16*state.shake;
+    customer.position.x = Math.sin(t*36)*0.03*state.shake;
+  } else {
+    customer.rotation.z *= 0.9;
+    customer.position.x *= 0.9;
+  }
+
+  // scripted demo (used for previews)
+  if (DEMO && state.phase === 'play'){
+    demoClock += dt;
+    pointerOn = true;
+    ndc.x = Math.sin(demoClock*1.9)*0.45;
+    ndc.y = 0.30 - ((demoClock*0.30) % 1.10);
+    runCut();
+  }
+
+  // cutting
+  if (pointerMoved && pointerOn){
+    pointerMoved = false;
+    runCut();
+  }
+
+  // razor follow
+  if (pointerOn){
+    raycaster.setFromCamera(ndc, camera);
+    const hit = raycaster.ray.intersectSphere(new THREE.Sphere(HEAD_CENTER, HEAD_R*1.10), new THREE.Vector3());
+    if (hit){
+      razor.visible = true;
+      razor.position.copy(hit);
+      razor.lookAt(camera.position);
+      razor.rotateZ(Math.sin(t*6)*0.05);
+      const s = 1 - state.cutPower*0.12;
+      razor.scale.setScalar(clamp(s, 0.6, 1));
+    } else {
+      razor.visible = false;
+    }
+  }
+
+  // glow fades
+  if (shine.material.opacity > 0 && performance.now() > (shine.userData.until||0)){
+    shine.material.opacity = Math.max(0, shine.material.opacity - dt*1.6);
+  }
+  if (state.phase === 'win') shine.material.opacity = 0.55 + Math.sin(t*8)*0.35;
+
+  if (egg.material.opacity > 0 && performance.now() > (egg.userData.until||0)){
+    egg.material.opacity = Math.max(0, egg.material.opacity - dt*1.2);
+  }
+
+  // hair cap fade as it goes bald
+  capMat.opacity = clamp(state.ratio*1.6, 0.06, 0.96);
+
+  updateParticles(dt);
+  if (hair.dirty){ hair.mesh.instanceMatrix.needsUpdate = true; hair.dirty = false; }
+
+  renderer.render(scene, camera);
+}
+animate();
+</script>
+</body>
+</html>
