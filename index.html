@@ -672,7 +672,7 @@ function winSound(){ [523,659,784,1047].forEach((f,i)=>tone(f,0.32,0.12,i*0.12))
 /* ================= state ================= */
 const state = {
   ratio: 1,
-  cutRadius: 0.055,
+  cutRadius: 0.095,
   cutPower: 1,
   customerNo: 1,
   phase: 'play',      // play | win
@@ -731,7 +731,7 @@ function runCut(){
     const ex = px - (O.x + D.x*t), ey = py - (O.y + D.y*t), ez = pz - (O.z + D.z*t);
     if (ex*ex + ey*ey + ez*ez > R2) continue;
 
-    const cutAt = Math.max(0, sc - 0.02);
+    const cutAt = Math.max(0, sc*0.70);
     const newLen = st.len * cutAt;
     if (newLen < st.len - 0.004){
       st.len = newLen < 0.012 ? 0 : newLen;
@@ -747,7 +747,7 @@ function runCut(){
     const r = recalcHair();
     state.ratio = r;
     updateCounter();
-    if (state.ratio <= 0.006) triggerWin();
+    if (state.ratio <= 0.018) triggerWin();
   }
 }
 
@@ -816,6 +816,9 @@ const winEl = document.getElementById('win');
 function triggerWin(){
   if (state.phase === 'win') return;
   state.phase = 'win';
+  // finish the shave clean
+  for (let i=0;i<hair.strands.length;i++){ hair.strands[i].len = 0; writeStrand(i); }
+  hair.sum = 0; state.ratio = 0; updateCounter();
   winEl.classList.add('show');
   document.getElementById('winSub').textContent = 'الشعر خلص! عميل جديد جاي…';
   flashShine(4000, 1);
@@ -966,6 +969,11 @@ document.getElementById('startBtn').addEventListener('click', ()=>{
   state.started = true;
   connectWs(wsUrlEl.value.trim());
 });
+if (params.has('bald')){
+  for (let i=0;i<hair.strands.length;i++){ hair.strands[i].len = 0; writeStrand(i); }
+  hair.sum = 0; state.ratio = 0; updateCounter();
+  setTimeout(triggerWin, 400);
+}
 if (params.has('auto') || DEMO || STREAM){
   startEl.style.display = 'none';
   state.started = true;
